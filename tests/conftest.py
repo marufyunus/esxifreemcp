@@ -44,10 +44,10 @@ class Lab:
         self.server = build(self.config)
         return self.config
 
-    def raw(self, tool: str, **arguments: Any) -> Any:
+    def raw(self, name: str, /, **arguments: Any) -> Any:
         async def go() -> Any:
             async with Client(self.server) as client:
-                return await client.call_tool(tool, arguments)
+                return await client.call_tool(name, arguments)
 
         return anyio.run(go)
 
@@ -58,15 +58,15 @@ class Lab:
 
         return anyio.run(go)
 
-    def __call__(self, tool: str, **arguments: Any) -> Any:
-        result = self.raw(tool, **arguments)
+    def __call__(self, name: str, /, **arguments: Any) -> Any:
+        result = self.raw(name, **arguments)
         text = "".join(c.text for c in result.content)
         assert not result.is_error, text
         content = result.structured_content
         return content["result"] if set(content) == {"result"} else content
 
-    def refused(self, tool: str, **arguments: Any) -> str:
-        result = self.raw(tool, **arguments)
+    def refused(self, name: str, /, **arguments: Any) -> str:
+        result = self.raw(name, **arguments)
         assert result.is_error, result
         return "".join(c.text for c in result.content)
 

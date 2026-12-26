@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Concatenate, ParamSpec, TypeVar
 
+from esxifreemcp.caller import caller
 from esxifreemcp.config import HostConfig
 from esxifreemcp.errors import EsxiError
 from esxifreemcp.locks import Cache, Locks
@@ -95,6 +96,10 @@ class Base:
         raise EsxiError(f"{vm.name} is gone, something else removed it")
 
     def need(self, level: str) -> None:
+        if not caller.get().allows(level):
+            raise EsxiError(
+                f"the token '{caller.get().name}' only has {caller.get().access} access"
+            )
         if not self.config.allows(level):
             raise EsxiError(
                 f"not allowed on {self.config.name}. "
@@ -118,6 +123,7 @@ class Base:
             return
         entry = {
             "time": datetime.now(UTC).isoformat(timespec="seconds"),
+            "caller": caller.get().name,
             "host": self.config.name,
             "action": action,
             "details": details,

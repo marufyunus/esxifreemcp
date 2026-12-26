@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import itertools
 import threading
 import time
@@ -56,7 +57,9 @@ class Jobs:
                 job.finished = time.monotonic()
                 job.done.set()
 
-        threading.Thread(target=body, name=job.id, daemon=True).start()
+        # The work keeps the name and the access of whoever started it.
+        context = contextvars.copy_context()
+        threading.Thread(target=context.run, args=(body,), name=job.id, daemon=True).start()
         job.done.wait(wait)
         if job.error:
             raise EsxiError(f"{title} failed: {job.error}")

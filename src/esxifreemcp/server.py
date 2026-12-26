@@ -15,6 +15,7 @@ from mcp.types import CallToolResult, TextContent, Tool, ToolAnnotations
 from pydantic import BaseModel, Field
 
 from esxifreemcp import __version__, ovf
+from esxifreemcp.caller import caller
 from esxifreemcp.config import Config, local_file
 from esxifreemcp.errors import EsxiError
 from esxifreemcp.host import LOGS, Host
@@ -33,6 +34,7 @@ Manages VMware ESXi hosts and their virtual machines over SSH.
 - To deploy a VM: clone_vm copies a prepared template and can set hostname, users and network
   through cloud-init. deploy_ovf installs an OVA or OVF appliance. create_vm makes an empty VM
   that boots an installer ISO.
+- With several hosts, query_hosts asks all of them the same question.
 - For several questions at once use query_many, for several changes change_many. Work on
   different VMs runs side by side. Work on the same VM waits its turn.
 - Prefer power action 'shutdown' over 'force_off', which can lose data.
@@ -45,7 +47,8 @@ Manages VMware ESXi hosts and their virtual machines over SSH.
 # What stays visible when the configuration says tools = "search".
 CORE = frozenset(
     {
-        "find_tools", "query_many", "change_many", "job_status",
+        "find_tools",
+        "query_hosts", "query_many", "change_many", "job_status",
         "list_hosts", "list_vms", "vm_info", "power_vm",
     }
 )  # fmt: skip
@@ -56,11 +59,21 @@ class Server(MCPServer):
 
     shown: frozenset[str] | None = None
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.levels: dict[str, str] = {}
+
     async def list_tools(self) -> list[Tool]:
         return [t for t in await self.all_tools() if self.shown is None or t.name in self.shown]
 
     async def all_tools(self) -> list[Tool]:
-        return await super().list_tools()
+        """Every tool that the caller may use, hidden ones included."""
+        who = caller.get()
+        return [
+            tool
+            for tool in await super().list_tools()
+            if who.allows(self.levels.get(tool.name, "read"))
+        ]
 
 
 def score(tool: Tool, words: list[str]) -> float:
@@ -102,6 +115,10 @@ DiskFormat = Annotated[
 Switches = Annotated[
     bool | None, Field(description="Security policy. Leave out to keep it as it is")
 ]
+
+
+# Tools that take no host.
+HOSTLESS = frozenset({"list_hosts", "job_status", "inspect_ovf", "list_local_files"})
 
 
 class Call(BaseModel):
@@ -150,12 +167,16 @@ def build(config: Config) -> Server:
         def wrap(function: Callable[P, R]) -> Callable[P, R]:
             @functools.wraps(function)
             def safe(*args: P.args, **kwargs: P.kwargs) -> R:
+                who = caller.get()
+                if not who.allows(level):
+                    raise ToolError(f"the token '{who.name}' only has {who.access} access")
                 try:
                     return function(*args, **kwargs)
                 except EsxiError as exc:
                     raise ToolError(str(exc)) from exc
 
             if offered(level):
+                server.levels[function.__name__] = level
                 if level == "read":
                     reading.add(function.__name__)
                 server.tool(
@@ -178,6 +199,7 @@ def build(config: Config) -> Server:
             {
                 "name": h.name,
                 "address": h.address,
+                "login": h.auth,
                 "access": h.access,
                 "protected_vms": list(h.protected_vms),
             }
@@ -765,7 +787,7 @@ def build(config: Config) -> Server:
                     group.start_soon(one, index, call)
         return results
 
-    batches = {"query_many", "change_many"}
+    batches = {"query_many", "change_many", "query_hosts"}
 
     @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
     async def find_tools(
@@ -796,7 +818,28 @@ def build(config: Config) -> Server:
                 raise ToolError(f"{call.tool} is not a read-only tool, use change_many")
         return await run_calls(calls, 8, stop=False)
 
+    @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
+    async def query_hosts(
+        tool: Annotated[str, Field(description="Such as list_vms or disk_report")],
+        arguments: dict[str, Any] | None = None,
+        hosts: Annotated[list[str] | None, Field(description="Leave out for all")] = None,
+    ) -> dict[str, Any]:
+        """Ask the same question of several ESXi hosts, or all of them, at the same time."""
+        if tool not in reading or tool in HOSTLESS:
+            raise ToolError(f"{tool} is not a read-only tool for a host")
+        try:
+            names = [config.host(name).name for name in hosts or config.hosts]
+        except EsxiError as exc:
+            raise ToolError(str(exc)) from exc
+        calls = [Call(tool=tool, arguments={**(arguments or {}), "host": n}) for n in names]
+        answers = await run_calls(calls, 16, stop=False)
+        return {
+            name: answer["result"] if answer.get("ok") else {"error": answer["error"]}
+            for name, answer in zip(names, answers, strict=True)
+        }
+
     if offered("operate"):
+        server.levels["change_many"] = "operate"
 
         @server.tool(annotations=ToolAnnotations(destructive_hint=True, open_world_hint=False))
         async def change_many(

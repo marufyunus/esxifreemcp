@@ -12,9 +12,11 @@ import os
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 from collections.abc import Iterable, Iterator
+from pathlib import Path
 
 from esxifreemcp.config import HostConfig
 from esxifreemcp.errors import EsxiError, HostTimeout
@@ -25,10 +27,35 @@ def quote(*words: object) -> str:
     return " ".join(shlex.quote(str(word)) for word in words)
 
 
+_SECRET = "ESXIFREEMCP_SECRET"
+
+
+def askpass() -> None:
+    """The esxifreemcp-askpass command, which ssh runs to get the password on Windows."""
+    print(os.environ.get(_SECRET, ""))
+
+
+def _askpass_program() -> str:
+    """A program that prints the password. ssh hands it over through its environment only."""
+    if os.name == "nt":
+        beside = Path(sys.executable).with_name("esxifreemcp-askpass.exe")
+        found = str(beside) if beside.exists() else shutil.which("esxifreemcp-askpass")
+        if not found:
+            raise EsxiError("esxifreemcp-askpass was not found, install esxifreemcp with pip")
+        return found
+    folder = tempfile.mkdtemp(prefix="esxi")
+    atexit.register(shutil.rmtree, folder, True)
+    script = Path(folder) / "askpass"
+    script.write_text(f"#!/bin/sh\nprintf '%s\\n' \"${_SECRET}\"\n")
+    script.chmod(0o700)
+    return str(script)
+
+
 class _Master:
     """One connection that later commands reuse, so that they skip the slow handshake."""
 
-    def __init__(self) -> None:
+    def __init__(self, env: dict[str, str] | None) -> None:
+        self._env = env
         self._folder = ""
         self._lock = threading.Lock()
 
@@ -47,6 +74,8 @@ class _Master:
                     stderr=subprocess.DEVNULL,
                     timeout=30,
                     check=False,
+                    env=self._env,
+                    start_new_session=self._env is not None,
                 )
         # If that failed, this connects directly, and reports the reason properly.
         return ["-S", socket, "-o", "ControlMaster=no"]
@@ -69,13 +98,35 @@ class Ssh:
         self._base = [
             *command,
             "-T",
-            "-o", "BatchMode=yes",
             "-o", "StrictHostKeyChecking=yes",
             "-o", "ConnectTimeout=10",
             "-o", "ServerAliveInterval=15",
             "-o", "ServerAliveCountMax=4",
             "-p", str(host.port),
         ]  # fmt: skip
+        self._env: dict[str, str] | None = None
+        if host.auth != "ssh_key":
+            methods = "keyboard-interactive"
+            if host.auth == "password":
+                methods = "password,keyboard-interactive"
+            self._base += [
+                "-o", "BatchMode=no",
+                "-o", "PubkeyAuthentication=no",
+                "-o", "NumberOfPasswordPrompts=1",
+                "-o", f"PreferredAuthentications={methods}",
+            ]  # fmt: skip
+            self._env = {
+                **os.environ,
+                "SSH_ASKPASS": _askpass_program(),
+                "SSH_ASKPASS_REQUIRE": "force",
+                "DISPLAY": os.environ.get("DISPLAY", ":0"),
+                _SECRET: host.password,
+            }
+        else:
+            self._base += ["-o", "BatchMode=yes"]
+        self._login = threading.Lock()
+        self._logged_in = False
+        self._denied = False
         if host.identity_file:
             self._base += ["-i", host.identity_file, "-o", "IdentitiesOnly=yes"]
         self._who = ["-l", host.user, "--", host.address]
@@ -83,12 +134,36 @@ class Ssh:
         self._slots = threading.BoundedSemaphore(host.max_sessions)
         # Copies and uploads take hours, so one place always stays free for quick questions.
         self._long_slots = threading.BoundedSemaphore(max(1, host.max_sessions - 1))
-        self._master = _Master() if host.share_connection and os.name != "nt" else None
+        self._master = _Master(self._env) if host.share_connection and os.name != "nt" else None
 
     @contextlib.contextmanager
     def _slot(self, timeout: float) -> Iterator[None]:
+        if self.host.auth != "ssh_key" and not self._logged_in:
+            # One try at a time: ESXi locks an account after a few wrong passwords.
+            with self._login, self._slots:
+                self._not_denied()
+                yield
+            return
+        self._not_denied()
         with self._long_slots if timeout > 900 else contextlib.nullcontext(), self._slots:
             yield
+
+    def _not_denied(self) -> None:
+        if self._denied:
+            raise EsxiError(
+                f"{self.host.name} refused the password. It is not tried again, because ESXi "
+                "locks the account after a few failures. Correct it and restart esxifreemcp"
+            )
+
+    def _judge(self, code: int, err: str) -> None:
+        """Remember how the login went, and raise if it or the connection failed."""
+        if code != 255:
+            self._logged_in = True
+            return
+        if self.host.auth != "ssh_key" and "Permission denied" in err:
+            self._denied = True
+            self._not_denied()
+        raise EsxiError(self._explain(err))
 
     def _command(self) -> list[str]:
         """The ssh call up to the remote command, over the shared connection if there is one."""
@@ -115,7 +190,11 @@ class Ssh:
                     capture_output=True,
                     timeout=timeout,
                     check=False,
+                    env=self._env,
+                    start_new_session=self._env is not None,
                 )
+                err = done.stderr.decode(errors="replace").strip()
+                self._judge(done.returncode, err)
         except FileNotFoundError as exc:
             raise EsxiError("the ssh command was not found, install the OpenSSH client") from exc
         except subprocess.TimeoutExpired as exc:
@@ -123,9 +202,6 @@ class Ssh:
                 f"no answer from {self.host.name} within {timeout:g} seconds"
             ) from exc
         out = done.stdout.decode(errors="replace")
-        err = done.stderr.decode(errors="replace").strip()
-        if done.returncode == 255:
-            raise EsxiError(self._explain(err))
         if check and done.returncode:
             raise EsxiError(f"the host refused: {(err or out.strip() or 'no message')[-1500:]}")
         return out
@@ -139,6 +215,8 @@ class Ssh:
                 stdin=subprocess.PIPE,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,
+                env=self._env,
+                start_new_session=self._env is not None,
             )
             timer = threading.Timer(timeout, process.kill)
             timer.start()
@@ -157,8 +235,7 @@ class Ssh:
         if failure:
             raise failure
         text = err.decode(errors="replace").strip()
-        if process.returncode == 255:
-            raise EsxiError(self._explain(text))
+        self._judge(process.returncode, text)
         if process.returncode:
             raise EsxiError(f"the upload to {self.host.name} failed: {text or 'cut off'}")
 

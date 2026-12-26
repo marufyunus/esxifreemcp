@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import sys
 import threading
@@ -68,7 +69,7 @@ def test_find_tools(lab: Lab, query: str, expected: str) -> None:
 
 def test_search_mode_hides_but_keeps_tools(lab: Lab) -> None:
     lab.configure({"tools": "search"})
-    assert len(lab.tools()) == 8
+    assert len(lab.tools()) == 9
     out = lab("change_many", calls=[{"tool": "create_vswitch", "arguments": {"name": "vSwitch5"}}])
     assert out[0]["result"]["name"] == "vSwitch5"
 
@@ -183,9 +184,15 @@ def test_bad_configuration(host: dict) -> None:
 def test_command_line(lab: Lab, tmp_path: Path, monkeypatch, capsys) -> None:
     file = tmp_path / "c" / "config.toml"
     assert main(["-c", str(file), "init"]) == 0
-    assert config.load(file).hosts["lab"].access == "full"
+    servers = file.with_name("servers.json")
+    assert os.name == "nt" or servers.stat().st_mode & 0o077 == 0
+    monkeypatch.setenv("ESXI2_PASSWORD", "s3cret")
+    loaded = config.load(file)
+    assert loaded.hosts["esxi1"].auth == "ssh_key"
+    assert loaded.hosts["esxi2"].password == "s3cret"
+    assert "s3cret" not in repr(loaded)
     assert main(["-c", str(file), "init"]) == 2
-    monkeypatch.setattr(config, "load", lambda path: lab.config)
+    monkeypatch.setattr(config, "load", lambda path, inventory: lab.config)
     assert main(["check"]) == 0
     assert "ok    lab: VMware ESXi 8.0.3" in capsys.readouterr().out
 

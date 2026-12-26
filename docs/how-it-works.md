@@ -3,6 +3,7 @@
 ```mermaid
 flowchart LR
     C[MCP client] -- stdio --> S[Tools]
+    H[MCP clients] -- HTTPS --> T[Bearer tokens] --> S
     S --> R[Rules: access, protected VMs, confirmation]
     R --> L[Locks and shared answers]
     L --> O[OpenSSH client]
@@ -12,7 +13,8 @@ flowchart LR
 ## Talking to the host
 
 esxifreemcp starts the `ssh` program of your computer. Your keys, agent, jump hosts and
-`~/.ssh/config` therefore work as in a terminal. Nothing is installed on the host.
+`~/.ssh/config` therefore work as in a terminal. Nothing is installed on the host. For a password,
+`ssh` calls a small helper, which reads it from the environment that only this `ssh` process has.
 
 - `vim-cmd` handles VMs: inventory, power, snapshots.
 - `esxcli` handles the host: networks, storage, maintenance.
@@ -59,6 +61,12 @@ returns the result if that was enough, or a job number for `job_status`. Jobs be
 server. If your MCP client closes it, a transfer in progress stops, and an unfinished folder may be
 left on the datastore.
 
+## Over HTTP
+
+Every request stands alone. There are no sessions, so clients do not notice a restart, and each
+request has exactly the access of the token that came with it. Jobs keep the name and the access of
+the token that started them. Locks are shared by all clients.
+
 ## Tool search
 
 `find_tools` compares your words with the names, descriptions and arguments of all tools, and knows
@@ -78,7 +86,8 @@ and still be asked for each `change_many`.
 | `ovf.py` | Reading OVA and OVF packages |
 | `parsing.py` | Reading the output of ESXi's commands, and `.vmx` files |
 | `locks.py`, `jobs.py` | Side-by-side work |
-| `ssh.py`, `config.py`, `cli.py` | Connection, settings, command line |
+| `http.py`, `tokens.py`, `caller.py` | HTTP, bearer tokens and who is asking |
+| `ssh.py`, `config.py`, `cli.py` | Connection, settings and inventory, command line |
 
 The tests run against `tests/fake_esxi.py`, which imitates the commands of a host. After changing a
 tool, run `python scripts/make_tool_reference.py`.

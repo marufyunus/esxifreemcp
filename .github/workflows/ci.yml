@@ -28,4 +28,15 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -yq openssh-server
           sudo mkdir -p /run/sshd
+      - name: Prepare a login with a password
+        run: |
+          sudo useradd -m -s /bin/sh sshtest
+          echo "sshtest:only-for-this-runner" | sudo chpasswd
+          sudo ssh-keygen -A
+          sudo "$(command -v sshd || echo /usr/sbin/sshd)" -f /dev/null -p 2222 \
+            -o ListenAddress=127.0.0.1 -o UsePAM=yes -o PasswordAuthentication=yes \
+            -o KbdInteractiveAuthentication=yes
+          sleep 1
+          ssh-keyscan -p 2222 127.0.0.1 > "$RUNNER_TEMP/known_hosts"
+          echo "ESXI_TEST_SSH=sshtest,only-for-this-runner,2222,$RUNNER_TEMP/known_hosts" >> "$GITHUB_ENV"
       - run: pytest -ra
