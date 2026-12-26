@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1127" height="444" viewBox="0 0 1127 444" role="img" aria-label="esxifreemcp">
+<rect width="1127" height="444" rx="10" fill="#0d1117"/>
+<circle cx="22" cy="20" r="6" fill="#ff5f56"/><circle cx="42" cy="20" r="6" fill="#ffbd2e"/><circle cx="62" cy="20" r="6" fill="#27c93f"/>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14" fill="#e6edf3" xml:space="preserve">
+<text x="24.0" y="56" textLength="8.4" font-weight="700" fill="#7ee787">$</text>
+<text x="40.9" y="56" textLength="92.7">esxifreemcp</text>
+<text x="24.0" y="96" textLength="320.3" font-weight="700">&gt; Add a network for servers on VLAN 20</text>
+<text x="40.9" y="116" textLength="143.3" font-weight="700" fill="#7ee787">create_port_group</text>
+<text x="184.2" y="116" textLength="379.3">(name=&quot;Servers&quot;, vswitch=&quot;vSwitch1&quot;, vlan=20)</text>
+<text x="40.9" y="136" textLength="632.2" font-weight="700">{&quot;name&quot;: &quot;Servers&quot;, &quot;vswitch&quot;: &quot;vSwitch1&quot;, &quot;vlan&quot;: 20, &quot;active_clients&quot;: 0}</text>
+<text x="24.0" y="176" textLength="311.9" font-weight="700">&gt; Deploy web1 from the template on it</text>
+<text x="40.9" y="196" textLength="67.4" font-weight="700" fill="#7ee787">clone_vm</text>
+<text x="108.3" y="196" textLength="758.7">(source=&quot;ubuntu-template&quot;, name=&quot;web1&quot;, network=&quot;Servers&quot;, hostname=&quot;web1&quot;, power_on=true)</text>
+<text x="40.9" y="216" textLength="387.8" font-weight="700">Clone ubuntu-template to web1 (40 GB of disks)</text>
+<text x="40.9" y="236" textLength="581.7" font-weight="700">{&quot;vm&quot;: &quot;web1&quot;, &quot;id&quot;: 2, &quot;folder&quot;: &quot;[datastore1] web1&quot;, &quot;power&quot;: &quot;on&quot;}</text>
+<text x="24.0" y="276" textLength="210.8" font-weight="700">&gt; How full are the disks?</text>
+<text x="40.9" y="296" textLength="92.7" font-weight="700" fill="#7ee787">disk_report</text>
+<text x="133.6" y="296" textLength="16.9">()</text>
+<text x="40.9" y="316" textLength="126.4" font-weight="700">ubuntu-template</text>
+<text x="184.2" y="316" textLength="33.7" font-weight="700">thin</text>
+<text x="243.2" y="316" textLength="168.6" font-weight="700">40.0 GB, 0.0 GB used</text>
+<text x="40.9" y="336" textLength="33.7" font-weight="700">web1</text>
+<text x="184.2" y="336" textLength="33.7" font-weight="700">thin</text>
+<text x="243.2" y="336" textLength="168.6" font-weight="700">40.0 GB, 0.0 GB used</text>
+<text x="24.0" y="376" textLength="177.0" font-weight="700">&gt; Delete the template</text>
+<text x="40.9" y="396" textLength="75.9" font-weight="700" fill="#7ee787">delete_vm</text>
+<text x="116.7" y="396" textLength="185.5">(vm=&quot;ubuntu-template&quot;)</text>
+<text x="40.9" y="416" textLength="1062.2" font-weight="700" fill="#e3b341">ubuntu-template and all its disks will be deleted for good. Ask the user first, then call again with confirm=&#x27;ubuntu-template&#x27;</text>
+</g></svg>
