@@ -41,7 +41,9 @@ VS Code asks for the token once and stores it safely.
     "esxi": {
       "type": "http",
       "url": "https://mcp.example.com:30031/mcp",
-      "headers": { "Authorization": "Bearer ${input:esxi-token}" }
+      "headers": {
+        "Authorization": "Bearer ${input:esxi-token}"
+      }
     }
   }
 }
@@ -52,7 +54,10 @@ With stdio:
 ```json
 {
   "servers": {
-    "esxi": { "type": "stdio", "command": "esxifreemcp" }
+    "esxi": {
+      "type": "stdio",
+      "command": "esxifreemcp"
+    }
   }
 }
 ```
@@ -75,7 +80,9 @@ This writes the token to `~/.copilot/mcp-config.json`, which then looks like thi
     "esxi": {
       "type": "http",
       "url": "https://mcp.example.com:30031/mcp",
-      "headers": { "Authorization": "Bearer esxi_..." },
+      "headers": {
+        "Authorization": "Bearer esxi_..."
+      },
       "tools": ["*"]
     }
   }
@@ -106,7 +113,9 @@ Each person sets `ESXI_MCP_TOKEN` to a token of their own.
     "esxi": {
       "type": "http",
       "url": "https://mcp.example.com:30031/mcp",
-      "headers": { "Authorization": "Bearer ${ESXI_MCP_TOKEN}" }
+      "headers": {
+        "Authorization": "Bearer ${ESXI_MCP_TOKEN}"
+      }
     }
   }
 }
@@ -133,7 +142,9 @@ In `opencode.json`, in the project or in `~/.config/opencode/`:
         "type": "remote",
         "url": "https://mcp.example.com:30031/mcp",
         "oauth": false,
-        "headers": { "Authorization": "Bearer {env:ESXI_MCP_TOKEN}" }
+        "headers": {
+          "Authorization": "Bearer {env:ESXI_MCP_TOKEN}"
+        }
       }
     }
   }
@@ -147,7 +158,10 @@ With stdio:
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "servers": {
-      "esxi": { "type": "local", "command": ["esxifreemcp"] }
+      "esxi": {
+        "type": "local",
+        "command": ["esxifreemcp"]
+      }
     }
   }
 }
@@ -166,7 +180,9 @@ Most take one of these two forms:
     "esxi": {
       "type": "http",
       "url": "https://mcp.example.com:30031/mcp",
-      "headers": { "Authorization": "Bearer esxi_..." }
+      "headers": {
+        "Authorization": "Bearer esxi_..."
+      }
     }
   }
 }
@@ -175,7 +191,9 @@ Most take one of these two forms:
 ```json
 {
   "mcpServers": {
-    "esxi": { "command": "esxifreemcp" }
+    "esxi": {
+      "command": "esxifreemcp"
+    }
   }
 }
 ```
@@ -187,8 +205,19 @@ curl -s https://mcp.example.com:30031/mcp \
   -H "Authorization: Bearer $ESXI_MCP_TOKEN" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",
-       "capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
+  -d '{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "initialize",
+  "params": {
+    "protocolVersion": "2025-06-18",
+    "capabilities": {},
+    "clientInfo": {
+      "name": "curl",
+      "version": "1"
+    }
+  }
+}'
 ```
 
 A wrong or missing token gives status 401.

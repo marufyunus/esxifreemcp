@@ -32,19 +32,28 @@ and `-f FILE` uses another file. Each server can log in its own way:
   "esxi1": {
     "ip": "192.0.2.10",
     "username": "root",
-    "auth": { "type": "ssh_key", "private_key_path": "~/.ssh/esxi_rsa" }
+    "auth": {
+      "type": "ssh_key",
+      "private_key_path": "~/.ssh/esxi_rsa"
+    }
   },
   "esxi2": {
     "ip": "192.0.2.11",
     "username": "root",
-    "auth": { "type": "keyboard_interactive", "password_env": "ESXI2_PASSWORD" },
+    "auth": {
+      "type": "keyboard_interactive",
+      "password_env": "ESXI2_PASSWORD"
+    },
     "access": "operate"
   },
   "esxi3": {
     "ip": "esxi3.example.com",
     "port": 2222,
     "username": "admin",
-    "auth": { "type": "password", "password": "..." },
+    "auth": {
+      "type": "password",
+      "password": "..."
+    },
     "protected_vms": ["firewall"]
   }
 }
@@ -147,7 +156,10 @@ settings in one place: `ESXI_HOST`, `ESXI_USER`, `ESXI_PORT`, `ESXI_IDENTITY_FIL
   "mcpServers": {
     "esxi": {
       "command": "esxifreemcp",
-      "env": { "ESXI_HOST": "192.0.2.10", "ESXI_TOOLS": "search" }
+      "env": {
+        "ESXI_HOST": "192.0.2.10",
+        "ESXI_TOOLS": "search"
+      }
     }
   }
 }

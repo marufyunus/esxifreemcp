@@ -22,10 +22,19 @@ A template is an ordinary VM that is powered off and has no snapshots. To make o
     "version": 2,
     "ethernets": {
       "main": {
-        "match": { "name": "e*" },
+        "match": {
+          "name": "e*"
+        },
         "addresses": ["10.0.20.11/24"],
-        "routes": [{ "to": "default", "via": "10.0.20.1" }],
-        "nameservers": { "addresses": ["10.0.20.1"] }
+        "routes": [
+          {
+            "to": "default",
+            "via": "10.0.20.1"
+          }
+        ],
+        "nameservers": {
+          "addresses": ["10.0.20.1"]
+        }
       }
     }
   },
@@ -51,8 +60,13 @@ Packages are read on the computer that runs esxifreemcp, from the folders in `fi
   "file": "firewall.ova",
   "name": "firewall",
   "datastore": "datastore1",
-  "networks": { "WAN": "VM Network", "LAN": "Servers" },
-  "properties": { "hostname": "fw1" },
+  "networks": {
+    "WAN": "VM Network",
+    "LAN": "Servers"
+  },
+  "properties": {
+    "hostname": "fw1"
+  },
   "disk_format": "thin",
   "power_on": true
 }
@@ -68,7 +82,10 @@ the converted disk.
 ## From an installer ISO
 
 ```json
-{ "file": "debian.iso", "datastore": "datastore1" }
+{
+  "file": "debian.iso",
+  "datastore": "datastore1"
+}
 ```
 
 ```json

@@ -61,12 +61,18 @@ cat ~/.ssh/esxi_rsa.pub | ssh root@192.0.2.10 'cat >> /etc/ssh/keys-root/authori
   "esxi1": {
     "ip": "192.0.2.10",
     "username": "root",
-    "auth": { "type": "ssh_key", "private_key_path": "~/.ssh/esxi_rsa" }
+    "auth": {
+      "type": "ssh_key",
+      "private_key_path": "~/.ssh/esxi_rsa"
+    }
   },
   "esxi2": {
     "ip": "192.0.2.11",
     "username": "root",
-    "auth": { "type": "keyboard_interactive", "password_env": "ESXI2_PASSWORD" }
+    "auth": {
+      "type": "keyboard_interactive",
+      "password_env": "ESXI2_PASSWORD"
+    }
   }
 }
 ```
